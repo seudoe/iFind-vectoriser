@@ -28,16 +28,20 @@ if os.name == "nt":
 
 
 def load_env(base: Path) -> None:
-    """`.env` first (production values; variables already set in the process win), then `.env.local` over it for local runs.
+    """`.env` first (production values), then `.env.local` over it for local runs. Variables already set in the process
+    environment win over both files, so `MONGODB_DB_NAME=scratch python app.py` really uses the scratch database.
     `.env.local` is gitignored and `.dockerignore`d, so a deployed image never sees it."""
     try:
-        from dotenv import load_dotenv
+        from dotenv import dotenv_values, load_dotenv
     except ImportError:
         return
+    preset = set(os.environ)
     load_dotenv(base / ".env")
     local = base / ".env.local"
     if local.exists():
-        load_dotenv(local, override=True)
+        for key, value in dotenv_values(local).items():
+            if key not in preset and value is not None:
+                os.environ[key] = value
 
 
 def port_in_use(port: int) -> bool:
